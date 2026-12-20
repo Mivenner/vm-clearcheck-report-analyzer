@@ -1,0 +1,982 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Analizzatore rapporti ClearCheck</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e8f1f8;
+        --bg-deep: #0a2540;
+        --panel: #ffffff;
+        --panel-2: #f2f8fc;
+        --ink: #0a2540;
+        --ink-soft: #3d5a73;
+        --line: #c3d9e8;
+        --cyan: #0284c7;
+        --cyan-bright: #06b6d4;
+        --cyan-ink: #ffffff;
+        --green: #15803d;
+        --green-bg: #e7f6ec;
+        --yellow: #b45309;
+        --yellow-bg: #fdf3e0;
+        --red: #b91c1c;
+        --red-bg: #fdecec;
+        --grey: #64748b;
+        --grey-bg: #eef2f6;
+        --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+        --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #06182c;
+          --bg-deep: #04101f;
+          --panel: #0b2745;
+          --panel-2: #0e3054;
+          --ink: #e6f2fb;
+          --ink-soft: #a8c4da;
+          --line: #1e4568;
+          --cyan: #22d3ee;
+          --cyan-bright: #22d3ee;
+          --cyan-ink: #04263b;
+          --green: #4ade80;
+          --green-bg: #0d3320;
+          --yellow: #fbbf24;
+          --yellow-bg: #3a2c07;
+          --red: #f87171;
+          --red-bg: #3d1414;
+          --grey: #94a3b8;
+          --grey-bg: #16283d;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: var(--sans);
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.5;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .wrap { max-width: 880px; margin: 0 auto; padding: 20px 16px 48px; }
+      h1 { font-size: 1.55rem; line-height: 1.2; margin: 4px 0 8px; letter-spacing: -0.01em; }
+      h2 { font-size: 1.12rem; margin: 0 0 10px; }
+      p { margin: 0 0 10px; }
+      .lead { color: var(--ink-soft); max-width: 62ch; }
+      .privacy {
+        display: flex; gap: 10px; align-items: flex-start;
+        background: var(--bg-deep); color: #d9eefb;
+        border-radius: 12px; padding: 14px 16px; margin: 16px 0 20px;
+        font-size: 0.95rem;
+      }
+      .privacy strong { color: #7dd3fc; }
+      .privacy svg { flex: 0 0 auto; margin-top: 2px; }
+      .panel {
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 14px; padding: 18px; margin-bottom: 16px;
+      }
+      .dropzone {
+        border: 2px dashed var(--cyan); border-radius: 14px;
+        background: var(--panel-2); padding: 28px 18px; text-align: center;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      .dropzone.dragging { background: var(--green-bg); border-color: var(--green); }
+      .dropzone .big { font-size: 1.08rem; font-weight: 600; margin-bottom: 4px; }
+      .dropzone .small { color: var(--ink-soft); font-size: 0.92rem; margin-bottom: 16px; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        min-height: 48px; padding: 10px 20px; border-radius: 10px;
+        border: 1px solid var(--cyan); background: var(--cyan); color: var(--cyan-ink);
+        font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+      }
+      .btn:hover { filter: brightness(1.08); }
+      .btn.secondary { background: transparent; color: var(--cyan); }
+      .btn.ghost { background: transparent; color: var(--ink-soft); border-color: var(--line); }
+      .btn:focus-visible, .dropzone:focus-visible { outline: 3px solid var(--cyan-bright); outline-offset: 2px; }
+      .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+      .btn-row .btn { flex: 1 1 200px; }
+      .or { text-align: center; color: var(--ink-soft); margin: 14px 0 0; font-size: 0.92rem; }
+      .demo-row { text-align: center; margin-top: 10px; }
+      .error-box {
+        display: none; background: var(--red-bg); color: var(--red);
+        border: 1px solid var(--red); border-radius: 10px;
+        padding: 12px 14px; margin-top: 14px; font-size: 0.95rem;
+      }
+      .error-box.show { display: block; }
+      .warn-box {
+        display: none; background: var(--yellow-bg); color: var(--yellow);
+        border: 1px solid var(--yellow); border-radius: 10px;
+        padding: 12px 14px; margin-bottom: 14px; font-size: 0.95rem;
+      }
+      .warn-box.show { display: block; }
+      ul.limits { margin: 0; padding-left: 20px; }
+      ul.limits li { margin-bottom: 8px; }
+      ul.limits li:last-child { margin-bottom: 0; }
+      .hidden { display: none !important; }
+
+      .verdict { font-size: 1.12rem; font-weight: 700; margin-bottom: 4px; }
+      .verdict-sub { color: var(--ink-soft); margin-bottom: 14px; }
+      .counters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+      .counter {
+        border-radius: 10px; padding: 10px 8px; text-align: center;
+        border: 1px solid var(--line); background: var(--panel-2);
+      }
+      .counter .n { font-family: var(--mono); font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+      .counter .t { font-size: 0.8rem; color: var(--ink-soft); }
+      .counter.c-verde .n { color: var(--green); }
+      .counter.c-giallo .n { color: var(--yellow); }
+      .counter.c-rosso .n { color: var(--red); }
+      .counter.c-grigio .n { color: var(--grey); }
+
+      .signal {
+        display: grid; grid-template-columns: 118px 1fr; gap: 12px;
+        padding: 13px 0; border-bottom: 1px solid var(--line); align-items: start;
+      }
+      .signal:last-child { border-bottom: none; padding-bottom: 2px; }
+      .signal:first-of-type { padding-top: 2px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 0.78rem; font-weight: 700; letter-spacing: 0.02em;
+        border-radius: 999px; padding: 4px 10px; white-space: nowrap;
+        border: 1px solid currentColor;
+      }
+      .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+      .pill.verde { color: var(--green); background: var(--green-bg); }
+      .pill.giallo { color: var(--yellow); background: var(--yellow-bg); }
+      .pill.rosso { color: var(--red); background: var(--red-bg); }
+      .pill.grigio { color: var(--grey); background: var(--grey-bg); }
+      .signal .name { font-weight: 650; }
+      .signal .value { font-family: var(--mono); font-size: 0.98rem; margin: 1px 0; overflow-wrap: anywhere; }
+      .signal .note { color: var(--ink-soft); font-size: 0.92rem; }
+      @media (max-width: 540px) {
+        .signal { grid-template-columns: 1fr; gap: 6px; }
+        .counters { grid-template-columns: repeat(2, 1fr); }
+        h1 { font-size: 1.35rem; }
+        .panel { padding: 15px; }
+      }
+      pre.summary {
+        background: var(--bg-deep); color: #d9eefb; border-radius: 12px;
+        padding: 16px; font-family: var(--mono); font-size: 0.84rem; line-height: 1.55;
+        white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
+        max-height: 460px; overflow-y: auto;
+      }
+      .feedback { min-height: 1.5em; color: var(--green); font-weight: 600; margin-top: 10px; }
+      .foot { color: var(--ink-soft); font-size: 0.88rem; margin-top: 22px; }
+      @media (prefers-reduced-motion: reduce) {
+        .dropzone { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <h1>Analizza un rapporto VM&nbsp;ClearCheck</h1>
+      <p class="lead">
+        Trascina o seleziona il file HTML generato da VM ClearCheck: lo strumento estrae i
+        segnali principali — versione, punteggio, azioni, errori, spazio liberato, punto di
+        ripristino, misura dopo, rete e categorie protette — e prepara un riepilogo
+        anonimizzato da copiare o scaricare.
+      </p>
+
+      <div class="privacy" role="note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" stroke="#22d3ee" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M9 12l2 2 4-4" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <strong>Il file viene letto solo nel tuo browser.</strong>
+          Nessun invio, nessun salvataggio, nessun tracciamento: la pagina non carica
+          risorse esterne e non conserva nulla. Nome del PC, indirizzi IP, percorsi con
+          nome utente ed email non vengono mai mostrati né inclusi nel riepilogo — anche
+          il nome del file selezionato non viene visualizzato, perché spesso contiene il
+          nome del PC.
+        </div>
+      </div>
+
+      <section id="uploadView" aria-label="Carica un rapporto">
+        <div class="panel">
+          <div class="dropzone" id="dropzone" tabindex="0" role="button"
+               aria-label="Trascina qui il rapporto HTML oppure premi Invio per selezionarlo">
+            <p class="big">Trascina qui il rapporto HTML</p>
+            <p class="small">File .html generato da VM ClearCheck (funziona anche con le diciture in inglese)</p>
+            <label class="btn" for="fileInput">Seleziona il rapporto</label>
+            <input id="fileInput" type="file" accept=".html,.htm,.txt,text/html,text/plain" class="hidden" />
+          </div>
+          <div class="error-box" id="errorBox" role="alert"></div>
+          <p class="or">Non hai un rapporto a portata di mano?</p>
+          <div class="demo-row">
+            <button class="btn secondary" id="demoBtn" type="button">Prova con rapporto dimostrativo</button>
+          </div>
+          <p class="or">Dati interamente fittizi, già incorporati nella pagina.</p>
+        </div>
+
+        <div class="panel">
+          <h2>Limiti di lettura — da tenere presenti</h2>
+          <ul class="limits">
+            <li><strong>Azioni fatte, non piano proposto.</strong> Il rapporto elenca le azioni
+              eseguite, non quelle proposte: se AnyDesk o RustDesk non compaiono tra le azioni
+              fatte, questo <em>non</em> prova che non fossero nel piano proposto.</li>
+            <li><strong>Misura dopo assente = in attesa di riavvio.</strong> Viene presa da sola
+              al prossimo accesso dopo il riavvio: non è un fallimento.</li>
+            <li><strong>Punteggio entro ±3 = sostanzialmente invariato.</strong> Piccole
+              oscillazioni tra prima e dopo non indicano un miglioramento o un peggioramento reale.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="resultsView" class="hidden" aria-label="Risultato dell'analisi">
+        <div class="warn-box" id="partialWarn" role="alert"></div>
+
+        <div class="panel">
+          <p class="verdict" id="verdict"></p>
+          <p class="verdict-sub" id="verdictSub"></p>
+          <div class="counters" aria-label="Conteggio dei segnali">
+            <div class="counter c-verde"><div class="n" id="countVerde">0</div><div class="t">Verdi</div></div>
+            <div class="counter c-giallo"><div class="n" id="countGiallo">0</div><div class="t">Gialli</div></div>
+            <div class="counter c-rosso"><div class="n" id="countRosso">0</div><div class="t">Rossi</div></div>
+            <div class="counter c-grigio"><div class="n" id="countGrigio">0</div><div class="t">Non rilevabili</div></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Scheda segnali</h2>
+          <div id="signals" aria-live="polite"></div>
+        </div>
+
+        <div class="panel">
+          <h2>Riepilogo anonimizzato</h2>
+          <p class="lead">Pronto da incollare in una chat o in una nota. Contiene solo i valori
+            estratti qui sopra: nessun nome PC, IP, percorso utente o email.</p>
+          <pre class="summary" id="summaryText" tabindex="0" aria-label="Testo del riepilogo anonimizzato"></pre>
+          <div class="btn-row">
+            <button class="btn" id="copyBtn" type="button">Copia riepilogo</button>
+            <button class="btn secondary" id="downloadBtn" type="button">Scarica riepilogo .md</button>
+            <button class="btn ghost" id="resetBtn" type="button">Analizza un altro rapporto</button>
+          </div>
+          <p class="feedback" id="feedback" aria-live="polite"></p>
+        </div>
+
+        <div class="panel">
+          <h2>Limiti di lettura — da tenere presenti</h2>
+          <ul class="limits">
+            <li><strong>Azioni fatte, non piano proposto.</strong> L'assenza di AnyDesk, RustDesk
+              o delle app di gioco tra le azioni fatte non prova che non fossero proposte nel piano.</li>
+            <li><strong>Misura dopo assente = in attesa di riavvio</strong>, non un fallimento.</li>
+            <li><strong>Variazione di punteggio entro ±3 = sostanzialmente invariata.</strong></li>
+          </ul>
+        </div>
+      </section>
+
+      <p class="foot">
+        Strumento di lettura rapida: per il dettaglio completo di ogni azione resta valido il
+        rapporto originale di VM ClearCheck.
+      </p>
+    </main>
+
+    <script>
+      "use strict";
+
+      /* ============================================================
+         Analizzatore rapporti ClearCheck — tutto in locale.
+         Nessuna chiamata di rete, nessun salvataggio.
+         Il parser estrae solo valori (numeri, date, nomi di app):
+         non cita mai testo grezzo del rapporto, cosi' nome PC, IP,
+         percorsi utente ed email non possono finire a schermo.
+         ============================================================ */
+
+      var REMOTE_APPS = ["AnyDesk", "RustDesk", "TeamViewer"];
+      var GAMING_APPS = ["Steam", "Discord", "Epic"];
+
+      /* Rapporto dimostrativo: dati interamente fittizi.
+         Contiene volutamente nome PC, IP, percorso utente ed email
+         fittizi, per mostrare che non compaiono mai nel risultato. */
+      var DEMO_REPORT = [
+        "<!doctype html><html><head><title>VM ClearCheck - PC-DIMOSTRATIVO</title></head><body>",
+        "<h1>VM ClearCheck</h1>",
+        "<p>PC-DIMOSTRATIVO - 2026-12-20 09:15:00</p>",
+        "<p>Stato generale: GIALLO</p>",
+        "<p>Ci sono ancora cose da migliorare.</p>",
+        "<div>71 punteggio prima</div>",
+        "<div>73 punteggio dopo</div>",
+        "<div>18 azioni fatte</div>",
+        "<div>0 errori</div>",
+        "<h2>Misure prima e dopo</h2>",
+        "<p>Spazio libero sul disco (%) 42 43,1 1,1</p>",
+        "<p>Problemi gravi di rete 0 0 0</p>",
+        "<p>Avvisi di rete 2 1 -1</p>",
+        "<h2>Cosa e' stato fatto</h2>",
+        "<div>OK</div><div>Svuota i file temporanei dell'utente</div>",
+        "<div>Fatto. Operazione non annullabile. Spazio liberato: 812,4 MB.</div>",
+        "<div>OK</div><div>Svuota la cache delle miniature</div>",
+        "<div>Fatto. Operazione non annullabile. Spazio liberato: 96 MB.</div>",
+        "<div>OK</div><div>Elimina gli aggiornamenti di Windows gia' scaricati</div>",
+        "<div>Fatto. Operazione non annullabile. Spazio liberato: 512 MB.</div>",
+        "<div>OK</div><div>Disattiva: Suggerimenti e trucchi di Windows</div>",
+        "<div>Fatto. Si puo' annullare.</div>",
+        "<div>OK</div><div>Menu piu' reattivi</div>",
+        "<div>Fatto. Si puo' annullare.</div>",
+        "<div>Info</div><div>Spazio liberato dalle pulizie riuscite</div>",
+        "<div>1,4 GB. Lo spazio libero del disco puo' cambiare anche per altri motivi.</div>",
+        "<div>Info</div><div>Punto di ripristino di Windows</div>",
+        "<div>Non creato: le modifiche si annullano comunque con il ripristino di VM ClearCheck.</div>",
+        "<h2>Rete</h2>",
+        "<div>Attenzione</div><div>Prova rapida della rete</div>",
+        "<div>Problemi gravi: 0. Avvisi: 1.</div>",
+        "<div>Avviso - Catalogo Winsock: 1 componenti non di Windows agganciati allo stack di rete</div>",
+        "<div>Dettaglio dimostrativo: gateway 192.168.1.1, cartella C:\\Users\\utente.demo\\AppData, contatto demo@esempio.it</div>",
+        "<h2>Come annullare</h2>",
+        "<p>Come annullare le modifiche: con il ripristino di VM ClearCheck.</p>",
+        "<footer>VM ClearCheck v0.6.6 - vm technology - report del 2026-12-20 09:15; nessun dato esce dal PC.</footer>",
+        "</body></html>"
+      ].join("\n");
+
+      /* ---------- utilita' di testo ---------- */
+
+      function htmlToText(html) {
+        var s = String(html || "");
+        s = s.replace(/<script[\s\S]*?<\/script>/gi, " ");
+        s = s.replace(/<style[\s\S]*?<\/style>/gi, " ");
+        s = s.replace(/<br\s*\/?>/gi, "\n");
+        s = s.replace(/<\/(p|div|li|tr|h[1-6]|section|article|header|footer|table|ul|ol|main)>/gi, "\n");
+        s = s.replace(/<\/(td|th)>/gi, " ");
+        if (typeof DOMParser !== "undefined") {
+          var doc = new DOMParser().parseFromString(s, "text/html");
+          s = (doc.body && doc.body.textContent) || "";
+        } else {
+          s = s.replace(/<[^>]+>/g, " ");
+          s = s.replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
+               .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+               .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
+        }
+        return s;
+      }
+
+      /* Testo normalizzato per il matching: minuscolo, senza accenti,
+         apostrofi uniformati. Le righe restano separate. */
+      function normalize(text) {
+        var t = String(text || "");
+        if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        t = t.replace(/[’‘`]/g, "'");
+        t = t.replace(/e'/g, "e ").replace(/E'/g, "E ");
+        return t.toLowerCase();
+      }
+
+      function toLines(normText) {
+        return normText.split(/\r?\n/)
+          .map(function (l) { return l.replace(/\s+/g, " ").trim(); })
+          .filter(function (l) { return l.length > 0; });
+      }
+
+      function parseItalianNumber(str) {
+        if (!str) return null;
+        var s = String(str).trim();
+        if (s.indexOf(",") !== -1) s = s.replace(/\./g, "").replace(",", ".");
+        var n = parseFloat(s);
+        return isNaN(n) ? null : n;
+      }
+
+      function formatItalian(n, decimals) {
+        return n.toFixed(decimals).replace(".", ",");
+      }
+
+      /* Rete di sicurezza finale sul riepilogo: rimuove comunque
+         email, IP e percorsi utente se mai comparissero. */
+      function sanitize(text) {
+        return String(text)
+          .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email rimossa]")
+          .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/g, "[IP rimosso]")
+          .replace(/[A-Za-z]:\\Users\\[^\\\s]+/gi, "C:\\Users\\[utente rimosso]")
+          .replace(/\/(?:home|Users)\/[^\/\s]+/g, "/[utente rimosso]");
+      }
+
+      /* ---------- estrazione campi ---------- */
+
+      function extractFields(rawText) {
+        var norm = normalize(rawText);
+        var flat = norm.replace(/\s+/g, " ");
+        var lines = toLines(norm);
+        var f = {};
+
+        /* Versione dal pie' di pagina: ultima occorrenza vX.Y.Z */
+        var vm = flat.match(/vm clearcheck v(\d+\.\d+\.\d+)/g);
+        if (vm && vm.length) {
+          f.version = vm[vm.length - 1].replace(/.*v/, "");
+        } else {
+          var vm2 = flat.match(/(?:versione|version)\s*v?(\d+\.\d+\.\d+)/);
+          f.version = vm2 ? vm2[1] : null;
+        }
+
+        /* Data: preferisci data+ora con secondi (intestazione, senza
+           mai prendere il nome PC che la precede), poi "report del ...",
+           poi data IT. */
+        var dm = flat.match(/(\d{4}-\d{2}-\d{2})[ t](\d{2}:\d{2}:\d{2})/);
+        if (!dm) dm = flat.match(/report del (\d{4}-\d{2}-\d{2})(?:[ t](\d{2}:\d{2}(?::\d{2})?))?/);
+        if (!dm) dm = flat.match(/(\d{4}-\d{2}-\d{2})[ t](\d{2}:\d{2}(?::\d{2})?)/);
+        if (dm) {
+          f.date = dm[1] + (dm[2] ? " " + dm[2] : "");
+        } else {
+          var dmIt = flat.match(/\b(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}:\d{2}(?::\d{2})?))?/);
+          f.date = dmIt ? (dmIt[3] + "-" + dmIt[2] + "-" + dmIt[1] + (dmIt[4] ? " " + dmIt[4] : "")) : null;
+        }
+
+        /* Punteggio prima / dopo (il dopo puo' essere "-") */
+        function score(which) {
+          var m = flat.match(new RegExp("(\\d{1,3}|[-\\u2013\\u2014])\\s+(?:punteggio|score)\\s+" + which + "\\b"));
+          if (!m) m = flat.match(new RegExp("(?:punteggio|score)\\s+" + which + "\\s*[:=]?\\s*(\\d{1,3}|[-\\u2013\\u2014])\\b"));
+          if (!m) return null;
+          return /^\d+$/.test(m[1]) ? parseInt(m[1], 10) : "assente";
+        }
+        f.scoreBefore = score("prima|before");
+        f.scoreAfter = score("dopo|after");
+
+        /* Azioni fatte ed errori */
+        var am = flat.match(/(\d+)\s+(?:azioni fatte|actions done|actions performed)\D{0,40}?(\d+)\s+(?:errori|errors)\b/);
+        if (am) {
+          f.actions = parseInt(am[1], 10);
+          f.errors = parseInt(am[2], 10);
+        } else {
+          var aOnly = flat.match(/(\d+)\s+(?:azioni fatte|actions done|actions performed)\b/);
+          f.actions = aOnly ? parseInt(aOnly[1], 10) : null;
+          var eOnly = flat.match(/\b(\d+)\s+(?:errori|errors)\b/);
+          f.errors = eOnly ? parseInt(eOnly[1], 10) : null;
+        }
+
+        /* Spazio liberato: voce riepilogativa, altrimenti somma singole pulizie */
+        f.spaceText = null; f.spaceSource = null;
+        var sm = flat.match(/spazio liberato (?:dalle pulizie riuscite|in totale|dalle pulizie)\s*:?\s*([\d.,]+)\s*(kb|mb|gb|tb|b)\b/);
+        if (!sm) sm = flat.match(/(?:space freed|freed space)(?: by (?:successful )?cleanups?| in total)?\s*:?\s*([\d.,]+)\s*(kb|mb|gb|tb|b)\b/);
+        if (sm) {
+          f.spaceText = sm[1] + " " + sm[2].toUpperCase();
+          f.spaceValue = parseItalianNumber(sm[1]);
+          f.spaceSource = "riepilogo";
+        } else {
+          var singles = [];
+          var re = /spazio liberato:\s*([\d.,]+)\s*(kb|mb|gb|tb|b)\b/g;
+          var m2;
+          var mult = { b: 1, kb: 1024, mb: 1048576, gb: 1073741824, tb: 1099511627776 };
+          while ((m2 = re.exec(flat)) !== null) {
+            var v = parseItalianNumber(m2[1]);
+            if (v !== null) singles.push(v * mult[m2[2]]);
+          }
+          if (singles.length) {
+            var total = singles.reduce(function (a, b) { return a + b; }, 0);
+            f.spaceValue = total;
+            f.spaceSource = "somma";
+            if (total >= 1073741824) f.spaceText = formatItalian(total / 1073741824, 1) + " GB";
+            else if (total >= 1048576) f.spaceText = formatItalian(total / 1048576, 1) + " MB";
+            else if (total >= 1024) f.spaceText = formatItalian(total / 1024, 1) + " KB";
+            else f.spaceText = Math.round(total) + " B";
+          }
+        }
+
+        /* Punto di ripristino */
+        f.restore = null; f.restoreUndoNote = false;
+        var rm = flat.match(/punto di ripristino(?: di windows)?\s*:?\s*(non creato|creato)\b/);
+        if (!rm) {
+          var idx = flat.indexOf("punto di ripristino");
+          if (idx !== -1) {
+            var window_ = flat.slice(idx, idx + 220);
+            if (/non creato|not created/.test(window_)) rm = [null, "non creato"];
+            else if (/creato|created/.test(window_)) rm = [null, "creato"];
+          }
+        }
+        if (!rm && /restore point[^.]{0,40}not created/.test(flat)) rm = [null, "non creato"];
+        if (!rm && /restore point[^.]{0,40}created/.test(flat)) rm = [null, "creato"];
+        if (rm) f.restore = rm[1];
+        f.restoreUndoNote = /si annullano comunque con il ripristino di vm clearcheck|undo (?:is )?still (?:available|possible)/.test(flat);
+
+        /* Misura dopo */
+        f.measureAfter = null;
+        if (/misura dopo non e ancora disponibile|misura dopo non e' ancora disponibile|after measure(?:ment)? (?:is )?not (?:yet )?available|measure after not yet available/.test(flat)) {
+          f.measureAfter = "in-attesa";
+        } else if (typeof f.scoreAfter === "number" || /misure prima e dopo|measures before and after/.test(flat)) {
+          f.measureAfter = "presente";
+        }
+
+        /* Rete: problemi gravi e avvisi */
+        f.netSerious = null; f.netWarnings = null;
+        var nm = flat.match(/problemi gravi:\s*(\d+)\.?\s*avvisi:\s*(\d+)/);
+        if (!nm) nm = flat.match(/serious problems:\s*(\d+)\.?\s*warnings:\s*(\d+)/);
+        if (nm) {
+          f.netSerious = parseInt(nm[1], 10);
+          f.netWarnings = parseInt(nm[2], 10);
+        } else {
+          var tSer = flat.match(/problemi gravi di rete\s+(-?\d+)\s+(-?\d+)/);
+          var tWarn = flat.match(/avvisi di rete\s+(-?\d+)\s+(-?\d+)/);
+          if (tSer) f.netSerious = parseInt(tSer[2], 10);
+          if (tWarn) f.netWarnings = parseInt(tWarn[2], 10);
+        }
+        f.hasProblemSection = /prova rapida della rete|problemi gravi|operazioni pianificate|programmi all'avvio|quick network test|serious problems|scheduled tasks/.test(flat);
+
+        /* MisuraDopo segnalata come problema: il nome dell'operazione
+           pianificata e' una parola sola, "Misura dopo" con lo spazio
+           e' invece la normale sezione della misura. */
+        f.misuraDopoFlagged = /\bmisuradopo\b/.test(flat);
+
+        /* App protette tra le azioni fatte: solo sezione azioni */
+        f.actionsSectionFound = false;
+        var actionsText = null;
+        var start = -1;
+        for (var i = 0; i < lines.length; i++) {
+          if (/cosa e stato fatto|cosa e' stato fatto|what was done|actions performed/.test(lines[i])) { start = i; break; }
+        }
+        if (start !== -1) {
+          var end = lines.length;
+          for (var j = start + 1; j < lines.length; j++) {
+            var l = lines[j];
+            if (l === "rete" || l === "network" || l === "pc vecchio" || l === "old pc" ||
+                l === "dischi" || l === "disks" ||
+                /^come annullare/.test(l) || /^how to undo/.test(l) ||
+                /^vm clearcheck v\d/.test(l)) { end = j; break; }
+          }
+          actionsText = lines.slice(start, end).join(" ");
+          f.actionsSectionFound = true;
+        }
+        function findApps(list) {
+          if (actionsText === null) return null;
+          return list.filter(function (app) {
+            return new RegExp("\\b" + app.toLowerCase() + "\\b").test(actionsText);
+          });
+        }
+        f.remoteFound = findApps(REMOTE_APPS);
+        f.gamingFound = findApps(GAMING_APPS);
+
+        f.recognized = Boolean(f.version || f.scoreBefore !== null || f.actions !== null ||
+                               /vm clearcheck/.test(flat));
+        return f;
+      }
+
+      /* ---------- giudizio: scheda segnali ---------- */
+
+      var STATE_LABEL = {
+        verde: "Verde", giallo: "Giallo", rosso: "Rosso", grigio: "Non rilevabile"
+      };
+
+      function buildSignals(f) {
+        var s = [];
+
+        s.push({
+          name: "Versione",
+          state: f.version ? "verde" : "grigio",
+          value: f.version ? "VM ClearCheck v" + f.version : "—",
+          note: f.version
+            ? "Dal piè di pagina del rapporto."
+            : "Nessuna dicitura «VM ClearCheck v…» trovata: versione non rilevabile."
+        });
+
+        s.push({
+          name: "Data del rapporto",
+          state: f.date ? "verde" : "grigio",
+          value: f.date || "—",
+          note: f.date
+            ? "Data e ora di generazione del rapporto."
+            : "Nessuna data riconoscibile nel rapporto."
+        });
+
+        (function () {
+          var sig = { name: "Punteggio prima → dopo" };
+          if (typeof f.scoreBefore === "number" && typeof f.scoreAfter === "number") {
+            var delta = f.scoreAfter - f.scoreBefore;
+            sig.value = f.scoreBefore + " → " + f.scoreAfter +
+              " (" + (delta > 0 ? "+" + delta : String(delta)) + ")";
+            if (delta > 3) { sig.state = "verde"; sig.note = "Migliorato oltre la soglia di ±3."; }
+            else if (delta < -3) { sig.state = "rosso"; sig.note = "Peggiorato oltre la soglia di ±3: da guardare nel dettaglio."; }
+            else { sig.state = "giallo"; sig.note = "Sostanzialmente invariato: variazione entro ±3."; }
+          } else if (typeof f.scoreBefore === "number") {
+            sig.state = "giallo";
+            sig.value = f.scoreBefore + " → —";
+            sig.note = "Punteggio dopo non ancora disponibile: misura in attesa di riavvio, non un fallimento.";
+          } else {
+            sig.state = "grigio"; sig.value = "—";
+            sig.note = "Nessuna dicitura «punteggio prima / dopo» trovata.";
+          }
+          s.push(sig);
+        })();
+
+        (function () {
+          var sig = { name: "Azioni fatte ed errori" };
+          if (f.actions !== null && f.errors !== null) {
+            sig.value = f.actions + " azioni fatte, " + f.errors + (f.errors === 1 ? " errore" : " errori");
+            if (f.errors === 0) { sig.state = "verde"; sig.note = "Tutte le azioni risultano completate."; }
+            else if (f.actions > 0 && f.errors * 2 >= f.actions) {
+              sig.state = "rosso"; sig.note = "Molte azioni non riuscite: controllare il dettaglio nel rapporto.";
+            } else {
+              sig.state = "giallo"; sig.note = "Qualche azione non riuscita: controllare quale nel rapporto.";
+            }
+          } else if (f.actions !== null) {
+            sig.state = "giallo"; sig.value = f.actions + " azioni fatte, errori —";
+            sig.note = "Numero di errori non rilevabile nel rapporto.";
+          } else {
+            sig.state = "grigio"; sig.value = "—";
+            sig.note = "Nessuna dicitura «azioni fatte / errori» trovata.";
+          }
+          s.push(sig);
+        })();
+
+        (function () {
+          var sig = { name: "Spazio liberato dalle pulizie" };
+          if (f.spaceText) {
+            sig.value = f.spaceText;
+            if (f.spaceValue !== null && f.spaceValue <= 0) {
+              sig.state = "giallo"; sig.note = "Le pulizie riuscite non hanno liberato spazio.";
+            } else {
+              sig.state = "verde";
+              sig.note = f.spaceSource === "somma"
+                ? "Somma delle singole pulizie riuscite elencate nel rapporto."
+                : "Valore dichiarato nel rapporto per le pulizie riuscite.";
+            }
+          } else {
+            sig.state = "grigio"; sig.value = "—";
+            sig.note = "Nessuna voce «spazio liberato» trovata (forse nessuna pulizia eseguita).";
+          }
+          s.push(sig);
+        })();
+
+        (function () {
+          var sig = { name: "Punto di ripristino di Windows" };
+          if (f.restore === "creato") {
+            sig.state = "verde"; sig.value = "Creato";
+            sig.note = "Creato prima delle modifiche.";
+          } else if (f.restore === "non creato") {
+            sig.state = "giallo"; sig.value = "Non creato";
+            sig.note = f.restoreUndoNote
+              ? "Il rapporto indica che le modifiche si annullano comunque con il ripristino di VM ClearCheck."
+              : "Verificare il motivo dichiarato nel rapporto (spesso Windows limita la frequenza di creazione).";
+          } else {
+            sig.state = "grigio"; sig.value = "—";
+            sig.note = "Nessuna voce sul punto di ripristino trovata nel rapporto.";
+          }
+          s.push(sig);
+        })();
+
+        (function () {
+          var sig = { name: "Misura dopo" };
+          if (f.measureAfter === "presente") {
+            sig.state = "verde"; sig.value = "Presente";
+            sig.note = "La misura dopo il riavvio è disponibile nel rapporto.";
+          } else if (f.measureAfter === "in-attesa") {
+            sig.state = "giallo"; sig.value = "In attesa di riavvio";
+            sig.note = "Non ancora disponibile: viene presa da sola al prossimo accesso dopo il riavvio. Non è un fallimento.";
+          } else {
+            sig.state = "grigio"; sig.value = "—";
+            sig.note = "Il rapporto non dichiara lo stato della misura dopo.";
+          }
+          s.push(sig);
+        })();
+
+        (function () {
+          var sig = { name: "Rete: problemi gravi e avvisi" };
+          if (f.netSerious !== null && f.netWarnings !== null) {
+            sig.value = "Problemi gravi: " + f.netSerious + " · Avvisi: " + f.netWarnings;
+            if (f.netSerious > 0) { sig.state = "rosso"; sig.note = "Problemi gravi di rete segnalati: guardare il dettaglio nella sezione Rete."; }
+            else if (f.netWarnings > 0) { sig.state = "giallo"; sig.note = "Solo avvisi di rete, nessun problema grave."; }
+            else { sig.state = "verde"; sig.note = "Prova rapida della rete senza problemi né avvisi."; }
+          } else if (f.netSerious !== null || f.netWarnings !== null) {
+            sig.state = "giallo";
+            sig.value = "Problemi gravi: " + (f.netSerious === null ? "—" : f.netSerious) +
+                        " · Avvisi: " + (f.netWarnings === null ? "—" : f.netWarnings);
+            sig.note = "Dato di rete parziale nel rapporto.";
+          } else {
+            sig.state = "grigio"; sig.value = "—";
+            sig.note = "Nessun esito «Problemi gravi / Avvisi» trovato nella sezione Rete.";
+          }
+          s.push(sig);
+        })();
+
+        (function () {
+          var sig = { name: "MisuraDopo segnalata come problema" };
+          if (f.misuraDopoFlagged) {
+            sig.state = "rosso"; sig.value = "Sì, compare tra le segnalazioni";
+            sig.note = "È l'operazione pianificata della misura post-riavvio di ClearCheck: segnalata come problema, non va disabilitata senza verificare.";
+          } else if (f.hasProblemSection) {
+            sig.state = "verde"; sig.value = "No";
+            sig.note = "La sezione rete/problemi è presente e MisuraDopo non compare tra le segnalazioni.";
+          } else {
+            sig.state = "grigio"; sig.value = "—";
+            sig.note = "Sezione rete/problemi non trovata: impossibile verificare.";
+          }
+          s.push(sig);
+        })();
+
+        function appSignal(name, found, listLabel) {
+          var sig = { name: name };
+          if (found === null) {
+            sig.state = "grigio"; sig.value = "—";
+            sig.note = "Sezione «Cosa è stato fatto» non trovata: impossibile verificare le azioni.";
+          } else if (found.length) {
+            sig.state = "rosso";
+            sig.value = "Presenti tra le azioni fatte: " + found.join(", ");
+            sig.note = "Verificare se era voluto: queste app rientrano nelle categorie da proteggere (" + listLabel + ").";
+          } else {
+            sig.state = "giallo";
+            sig.value = "Nessuna tra le azioni fatte (" + listLabel + ")";
+            sig.note = "Attenzione al limite: il rapporto elenca le azioni fatte, non il piano proposto — l'assenza qui non prova che non fossero proposte.";
+          }
+          return sig;
+        }
+        s.push(appSignal("Controllo remoto tra le azioni", f.remoteFound, "AnyDesk, RustDesk, TeamViewer"));
+        s.push(appSignal("Giochi e comunicazione tra le azioni", f.gamingFound, "Steam, Discord, Epic"));
+
+        return s;
+      }
+
+      /* ---------- riepilogo anonimizzato ---------- */
+
+      function buildSummary(f, signals, isDemo) {
+        var counts = { verde: 0, giallo: 0, rosso: 0, grigio: 0 };
+        signals.forEach(function (sig) { counts[sig.state]++; });
+        var lines = [];
+        lines.push("# Riepilogo rapporto VM ClearCheck (anonimizzato)");
+        lines.push("");
+        if (isDemo) lines.push("> Rapporto dimostrativo: dati interamente fittizi.");
+        if (isDemo) lines.push("");
+        lines.push("- Versione: " + (f.version ? "v" + f.version : "non rilevabile"));
+        lines.push("- Data del rapporto: " + (f.date || "non rilevabile"));
+        lines.push("- Segnali: " + counts.verde + " verdi, " + counts.giallo + " gialli, " +
+                   counts.rosso + " rossi, " + counts.grigio + " non rilevabili");
+        lines.push("");
+        lines.push("| Segnale | Stato | Valore | Nota |");
+        lines.push("|---|---|---|---|");
+        signals.forEach(function (sig) {
+          lines.push("| " + sig.name + " | " + STATE_LABEL[sig.state] + " | " +
+                     sig.value.replace(/\|/g, "/") + " | " + sig.note.replace(/\|/g, "/") + " |");
+        });
+        lines.push("");
+        lines.push("## Limiti di lettura");
+        lines.push("");
+        lines.push("- Il rapporto elenca le azioni fatte, non il piano proposto: l'assenza di AnyDesk/RustDesk (o delle app di gioco) tra le azioni fatte non prova che non fossero proposte.");
+        lines.push("- Misura dopo assente = in attesa di riavvio, non un fallimento.");
+        lines.push("- Variazione di punteggio entro ±3 = sostanzialmente invariata.");
+        lines.push("");
+        lines.push("Riepilogo anonimizzato generato localmente nel browser: nome del PC, indirizzi IP, percorsi con nome utente ed email non sono inclusi.");
+        return sanitize(lines.join("\n"));
+      }
+
+      function analyze(html, isDemo) {
+        var text = htmlToText(html);
+        var fields = extractFields(text);
+        var signals = buildSignals(fields);
+        var summary = buildSummary(fields, signals, isDemo);
+        return { fields: fields, signals: signals, summary: summary, isDemo: Boolean(isDemo) };
+      }
+
+      /* Export solo per i test automatici fuori dal browser. */
+      if (typeof module !== "undefined" && module.exports) {
+        module.exports = {
+          analyze: analyze, extractFields: extractFields, htmlToText: htmlToText,
+          buildSignals: buildSignals, buildSummary: buildSummary, sanitize: sanitize,
+          DEMO_REPORT: DEMO_REPORT
+        };
+      }
+
+      /* ---------- interfaccia ---------- */
+
+      if (typeof document !== "undefined" && document.getElementById("dropzone")) {
+        var dropzone = document.getElementById("dropzone");
+        var fileInput = document.getElementById("fileInput");
+        var errorBox = document.getElementById("errorBox");
+        var uploadView = document.getElementById("uploadView");
+        var resultsView = document.getElementById("resultsView");
+        var partialWarn = document.getElementById("partialWarn");
+        var currentSummary = "";
+
+        function showError(msg) {
+          errorBox.textContent = msg;
+          errorBox.classList.add("show");
+        }
+        function clearError() {
+          errorBox.textContent = "";
+          errorBox.classList.remove("show");
+        }
+
+        function render(result) {
+          var f = result.fields;
+          var counts = { verde: 0, giallo: 0, rosso: 0, grigio: 0 };
+          result.signals.forEach(function (sig) { counts[sig.state]++; });
+
+          var verdict, sub;
+          if (counts.rosso > 0) {
+            verdict = counts.rosso + (counts.rosso === 1 ? " segnale rosso" : " segnali rossi") + " da guardare per primi";
+          } else if (counts.giallo > 0) {
+            verdict = "Nessun segnale rosso";
+          } else {
+            verdict = "Tutti i segnali rilevabili sono verdi";
+          }
+          sub = counts.verde + " verdi · " + counts.giallo + " gialli · " + counts.rosso +
+                " rossi · " + counts.grigio + " non rilevabili" +
+                (result.isDemo ? " — rapporto dimostrativo, dati fittizi" : " — rapporto analizzato in locale");
+          if (counts.rosso === 0 && counts.giallo > 0) {
+            sub += ". I gialli includono i limiti di lettura dichiarati sotto: non sono necessariamente problemi.";
+          }
+          document.getElementById("verdict").textContent = verdict;
+          document.getElementById("verdictSub").textContent = sub;
+          document.getElementById("countVerde").textContent = counts.verde;
+          document.getElementById("countGiallo").textContent = counts.giallo;
+          document.getElementById("countRosso").textContent = counts.rosso;
+          document.getElementById("countGrigio").textContent = counts.grigio;
+
+          var missing = result.signals.filter(function (s) { return s.state === "grigio"; }).length;
+          if (!f.recognized) {
+            partialWarn.textContent = "Attenzione: questo file non sembra un rapporto VM ClearCheck (nessun campo caratteristico riconosciuto). La scheda mostra comunque cosa non è rilevabile.";
+            partialWarn.classList.add("show");
+          } else if (missing > 0) {
+            partialWarn.textContent = "Rapporto letto parzialmente: " + missing +
+              (missing === 1 ? " segnale non è rilevabile" : " segnali non sono rilevabili") +
+              " perché i campi corrispondenti mancano nel file. Il resto è stato estratto normalmente.";
+            partialWarn.classList.add("show");
+          } else {
+            partialWarn.textContent = "";
+            partialWarn.classList.remove("show");
+          }
+
+          var box = document.getElementById("signals");
+          box.innerHTML = "";
+          result.signals.forEach(function (sig) {
+            var row = document.createElement("div");
+            row.className = "signal";
+            var pillWrap = document.createElement("div");
+            var pill = document.createElement("span");
+            pill.className = "pill " + sig.state;
+            var dot = document.createElement("span");
+            dot.className = "dot";
+            dot.setAttribute("aria-hidden", "true");
+            pill.appendChild(dot);
+            pill.appendChild(document.createTextNode(STATE_LABEL[sig.state]));
+            pillWrap.appendChild(pill);
+            var body = document.createElement("div");
+            var name = document.createElement("div");
+            name.className = "name"; name.textContent = sig.name;
+            var value = document.createElement("div");
+            value.className = "value"; value.textContent = sig.value;
+            var note = document.createElement("div");
+            note.className = "note"; note.textContent = sig.note;
+            body.appendChild(name); body.appendChild(value); body.appendChild(note);
+            row.appendChild(pillWrap); row.appendChild(body);
+            box.appendChild(row);
+          });
+
+          currentSummary = result.summary;
+          document.getElementById("summaryText").textContent = currentSummary;
+          document.getElementById("feedback").textContent = "";
+
+          uploadView.classList.add("hidden");
+          resultsView.classList.remove("hidden");
+          window.scrollTo(0, 0);
+          var verdictEl = document.getElementById("verdict");
+          verdictEl.setAttribute("tabindex", "-1");
+          verdictEl.focus({ preventScroll: true });
+        }
+
+        function handleFile(file) {
+          clearError();
+          if (!file) return;
+          if (file.size > 10 * 1024 * 1024) {
+            showError("Il file è troppo grande per essere un rapporto ClearCheck (oltre 10 MB). Controlla di aver scelto il file HTML giusto.");
+            return;
+          }
+          var reader = new FileReader();
+          reader.onload = function () {
+            try {
+              render(analyze(String(reader.result || ""), false));
+            } catch (e) {
+              showError("Non sono riuscito a leggere questo file. Prova con il file HTML originale generato da VM ClearCheck.");
+            }
+          };
+          reader.onerror = function () {
+            showError("Lettura del file non riuscita. Riprova, oppure usa il rapporto dimostrativo.");
+          };
+          reader.readAsText(file);
+        }
+
+        fileInput.addEventListener("change", function () {
+          handleFile(fileInput.files && fileInput.files[0]);
+          fileInput.value = "";
+        });
+
+        ["dragenter", "dragover"].forEach(function (ev) {
+          dropzone.addEventListener(ev, function (e) {
+            e.preventDefault();
+            dropzone.classList.add("dragging");
+          });
+        });
+        ["dragleave", "drop"].forEach(function (ev) {
+          dropzone.addEventListener(ev, function (e) {
+            e.preventDefault();
+            dropzone.classList.remove("dragging");
+          });
+        });
+        dropzone.addEventListener("drop", function (e) {
+          var files = e.dataTransfer && e.dataTransfer.files;
+          handleFile(files && files[0]);
+        });
+        dropzone.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fileInput.click();
+          }
+        });
+        dropzone.addEventListener("click", function (e) {
+          if (e.target === dropzone || e.target.classList.contains("big") ||
+              e.target.classList.contains("small")) {
+            fileInput.click();
+          }
+        });
+
+        document.getElementById("demoBtn").addEventListener("click", function () {
+          clearError();
+          render(analyze(DEMO_REPORT, true));
+        });
+
+        document.getElementById("copyBtn").addEventListener("click", function () {
+          var feedback = document.getElementById("feedback");
+          function done() { feedback.textContent = "Riepilogo copiato negli appunti."; }
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = currentSummary;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              document.execCommand("copy");
+              done();
+            } catch (e) {
+              feedback.textContent = "Copia non riuscita: seleziona il testo del riepilogo e copialo a mano.";
+            }
+            document.body.removeChild(ta);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(currentSummary).then(done, fallback);
+          } else {
+            fallback();
+          }
+        });
+
+        document.getElementById("downloadBtn").addEventListener("click", function () {
+          var blob = new Blob([currentSummary], { type: "text/markdown;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "riepilogo-clearcheck-anonimizzato.md";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          document.getElementById("feedback").textContent = "Riepilogo scaricato in formato .md.";
+        });
+
+        document.getElementById("resetBtn").addEventListener("click", function () {
+          currentSummary = "";
+          resultsView.classList.add("hidden");
+          uploadView.classList.remove("hidden");
+          clearError();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          dropzone.focus();
+        });
+      }
+    </script>
+  </body>
+</html>
